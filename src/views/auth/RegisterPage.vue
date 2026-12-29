@@ -74,7 +74,8 @@ const form = ref({
   // Step 5: Agreement
   agree_terms: false,
   agree_privacy: false,
-  agree_profile_visible: false
+  agree_profile_visible: false,
+  send_news: false
 })
 
 const errors = ref<Record<string, string>>({})
@@ -274,7 +275,8 @@ async function handleSubmit() {
     is_og_member: form.value.is_og_member,
     og_member_details: form.value.og_member_details || undefined,
     discovery_source: form.value.discovery_source as DiscoverySource,
-    scout_code: form.value.scout_code || undefined
+    scout_code: form.value.scout_code || undefined,
+    send_news: form.value.send_news
   })
 
   if (result.success) {
@@ -794,6 +796,12 @@ function removeLink(index: number) {
                   v-model="form.agree_profile_visible"
                   label="I understand my profile will be visible to other members (if accepted)"
                   :error="errors.agree_profile_visible"
+                />
+
+                <BaseCheckbox
+                  v-model="form.send_news"
+                  label="Send me Senpai news and opportunities"
+                  description="Optional. You can unsubscribe at any time."
                 />
               </div>
             </div>

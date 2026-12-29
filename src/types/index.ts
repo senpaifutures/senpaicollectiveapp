@@ -255,6 +255,7 @@ export interface RegisterData {
   og_member_details?: string
   discovery_source: DiscoverySource
   scout_code?: string
+  send_news: boolean
 }
 
 export interface RegisterResponse {
