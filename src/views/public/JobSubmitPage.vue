@@ -4,6 +4,7 @@ import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useSkillsStore } from '@/stores/skills'
 import { jobsApi } from '@/api'
+import { count } from '@/lib/stats'
 import type { JobType, JobSubmissionData } from '@/types'
 import BaseInput from '@/components/common/BaseInput.vue'
 import BaseTextarea from '@/components/common/BaseTextarea.vue'
@@ -90,6 +91,7 @@ async function handleSubmit() {
     const response = await jobsApi.submitJob(form.value)
     if (response.status && response.data) {
       submitted.value = true
+      count('job_sent')
       submissionToken.value = response.data.submission_token
       submissionId.value = response.data.submission_id
     } else {

@@ -4,6 +4,7 @@ import { useRouter, useRoute, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useSkillsStore } from '@/stores/skills'
 import { scoutsApi } from '@/api'
+import { count } from '@/lib/stats'
 import type { ExperienceLevel, DiscoverySource } from '@/types'
 import BaseInput from '@/components/common/BaseInput.vue'
 import BaseTextarea from '@/components/common/BaseTextarea.vue'
@@ -265,6 +266,7 @@ async function handleSubmit() {
 
   if (result.success) {
     registrationComplete.value = true
+    count('application_sent')
   }
 }
 
