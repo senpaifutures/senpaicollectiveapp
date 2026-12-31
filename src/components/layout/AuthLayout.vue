@@ -20,7 +20,7 @@ withDefaults(defineProps<{ title: string; eyebrow?: string; wide?: boolean }>(),
     <div class="auth-layout" :class="{ 'auth-wide': wide }">
       <aside class="auth-aside">
         <p class="auth-eyebrow">SENPAI COLLECTIVE</p>
-        <p class="auth-aside-title">A place to build,<br />belong, <em>and grow.</em></p>
+        <p class="auth-aside-title">A place to build, <br />belong, <em>and grow.</em></p>
         <img class="auth-illustration" src="/illustrations/collective-orbit.svg" width="600" height="300" alt="Creative disciplines connected through the collective" />
         <p class="auth-aside-caption">Independent minds.<br />Something bigger, together.</p>
         <a href="https://senpaifutures.com/" target="_blank" rel="noopener noreferrer" class="auth-parent"><img src="/senpai.svg" width="30" height="28" alt="" /><span>A <strong>SENPAI FUTURES</strong> company</span></a>

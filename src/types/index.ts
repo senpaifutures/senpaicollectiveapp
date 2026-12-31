@@ -222,11 +222,6 @@ export interface ScoutLeaderboardEntry {
 }
 
 // Auth types
-export interface LoginCredentials {
-  email: string
-  password: string
-}
-
 export interface LoginResponse {
   token: string
   member: Member
@@ -237,8 +232,6 @@ export interface RegisterData {
   first_name?: string
   last_name?: string
   email: string
-  password: string
-  password_confirm: string
   phone?: string
   city: string
   country: string

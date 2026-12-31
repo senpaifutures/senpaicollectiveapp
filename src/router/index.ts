@@ -98,18 +98,9 @@ const router = createRouter({
       component: () => import('@/views/auth/CallbackPage.vue'),
       meta: { title: 'Signing in… | Senpai Collective' }
     },
-    {
-      path: '/forgot-password',
-      name: 'forgot-password',
-      component: () => import('@/views/auth/ForgotPasswordPage.vue'),
-      meta: { guest: true }
-    },
-    {
-      path: '/reset-password',
-      name: 'reset-password',
-      component: () => import('@/views/auth/ResetPasswordPage.vue'),
-      meta: { guest: true }
-    },
+    // The sign-in page does this now. Old links land where it starts.
+    { path: '/forgot-password', redirect: '/login' },
+    { path: '/reset-password', redirect: { path: '/login', query: {} } },
     {
       path: '/verify-email',
       name: 'verify-email',
@@ -420,8 +411,8 @@ const router = createRouter({
     {
       path: '/pending',
       name: 'pending',
-      component: () => import('@/views/auth/PendingApprovalPage.vue'),
-      meta: { requiresAuth: true }
+      // Open, because somebody not accepted yet has no session here.
+      component: () => import('@/views/auth/PendingApprovalPage.vue')
     },
 
     // 404

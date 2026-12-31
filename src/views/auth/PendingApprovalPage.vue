@@ -107,14 +107,14 @@ function handleLogout() {
 
       <!-- Account Info -->
       <div class="text-center space-y-3">
-        <p class="text-sm text-gray-500">
-          Logged in as <span class="font-medium">{{ authStore.member?.email }}</span>
+        <p v-if="authStore.turnedAway" class="text-sm text-gray-500">
+          Signed in as <span class="font-medium">{{ authStore.turnedAway.email }}</span>
         </p>
         <p class="text-xs text-gray-400">
           Expect to hear from us within 2-3 business days.
         </p>
         <BaseButton variant="outline" class="auth-secondary" @click="handleLogout">
-          Sign out
+          Use another account
         </BaseButton>
       </div>
   </AuthLayout>

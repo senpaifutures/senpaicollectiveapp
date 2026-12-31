@@ -1,12 +1,20 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { authApi } from '@/api'
 import { membersApi } from '@/api'
-import type { Member, LoginCredentials, RegisterData } from '@/types'
+import type { Member, RegisterData } from '@/types'
 import { apiClient } from '@/api'
+import { askWhichAccount, stopAskingWhichAccount } from '@/lib/oidc'
 
 export const useAuthStore = defineStore('auth', () => {
   const member = ref<Member | null>(null)
+  // Who signed in but could not come in, so the next page can greet them.
+  // Kept for this tab, so that reloading an application does not forget them.
+  const turnedAway = ref<{ email: string; name: string } | null>(JSON.parse(sessionStorage.getItem('turned_away') ?? 'null'))
+  watch(turnedAway, who => {
+    if (who) sessionStorage.setItem('turned_away', JSON.stringify(who))
+    else sessionStorage.removeItem('turned_away')
+  }, { flush: 'sync' })
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -22,49 +30,26 @@ export const useAuthStore = defineStore('auth', () => {
   const isApproved = computed(() => member.value?.status === 'approved')
   const isPending = computed(() => member.value?.status === 'pending')
 
-  async function login(credentials: LoginCredentials) {
+  // When somebody signed in but cannot come in, `reason` says why, so the
+  // callback page knows where to take them.
+  async function signIn(idToken: string) {
     loading.value = true
     error.value = null
+    turnedAway.value = null
     try {
-      const response = await authApi.login(credentials)
-      if (response.status && response.data) {
-        member.value = response.data.member
-        return { success: true }
-      } else {
-        error.value = response.message || 'Login failed'
-        return { success: false, error: error.value }
-      }
-    } catch (e: any) {
-      error.value = e.response?.data?.message || e.message || 'Login failed'
-      return { success: false, error: error.value }
-    } finally {
-      loading.value = false
-    }
-  }
-
-  // Exchange a verified Zitadel identity for a Senpai session. On a 403 the
-  // backend tells us *why* (no membership / pending approval) via `reason` so
-  // the callback page can route the user appropriately.
-  async function loginWithZitadel(idToken: string) {
-    loading.value = true
-    error.value = null
-    try {
-      const response = await authApi.loginWithZitadel(idToken)
-      if (response.status && response.data) {
-        member.value = response.data.member
-        return { success: true as const }
-      }
-      error.value = response.message || 'Login failed'
-      return { success: false as const, reason: (response.data as any)?.reason as string | undefined }
+      const response = await authApi.signIn(idToken)
+      if (!response.data) throw new Error(response.message)
+      member.value = response.data.member
+      stopAskingWhichAccount()
+      return { success: true as const }
     } catch (e: any) {
       const body = e.response?.data
-      error.value = body?.message || e.message || 'Login failed'
-      return {
-        success: false as const,
-        reason: body?.data?.reason as string | undefined,
-        email: body?.data?.email as string | undefined,
-        name: body?.data?.name as string | undefined,
+      error.value = body?.message || 'Sign in failed. Please try again.'
+      if (body?.data?.reason) {
+        turnedAway.value = { email: body.data.email, name: body.data.name }
+        askWhichAccount()
       }
+      return { success: false as const, reason: body?.data?.reason as string | undefined }
     } finally {
       loading.value = false
     }
@@ -103,34 +88,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function forgotPassword(email: string) {
-    loading.value = true
-    error.value = null
-    try {
-      const response = await authApi.forgotPassword(email)
-      return { success: response.status, message: response.message }
-    } catch (e: any) {
-      error.value = e.response?.data?.message || e.message || 'Request failed'
-      return { success: false, error: error.value }
-    } finally {
-      loading.value = false
-    }
-  }
-
-  async function resetPassword(token: string, password: string, passwordConfirm: string) {
-    loading.value = true
-    error.value = null
-    try {
-      const response = await authApi.resetPassword(token, password, passwordConfirm)
-      return { success: response.status, message: response.message }
-    } catch (e: any) {
-      error.value = e.response?.data?.message || e.message || 'Reset failed'
-      return { success: false, error: error.value }
-    } finally {
-      loading.value = false
-    }
-  }
-
   async function fetchCurrentMember() {
     if (!apiClient.getToken()) return
 
@@ -142,15 +99,21 @@ export const useAuthStore = defineStore('auth', () => {
       }
     } catch (e) {
       // Token might be invalid
-      logout()
+      endSession()
     } finally {
       loading.value = false
     }
   }
 
-  function logout() {
+  function endSession() {
     authApi.logout()
     member.value = null
+  }
+
+  function logout() {
+    endSession()
+    turnedAway.value = null
+    askWhichAccount()
   }
 
   function clearError() {
@@ -159,6 +122,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   return {
     member,
+    turnedAway,
     loading,
     error,
     isAuthenticated,
@@ -167,12 +131,9 @@ export const useAuthStore = defineStore('auth', () => {
     isScout,
     isApproved,
     isPending,
-    login,
-    loginWithZitadel,
+    signIn,
     register,
     verifyEmail,
-    forgotPassword,
-    resetPassword,
     fetchCurrentMember,
     logout,
     clearError

@@ -55,10 +55,10 @@ onMounted(async () => {
             </p>
           </div>
           <RouterLink
-            to="/login"
+            to="/"
             class="auth-primary"
           >
-            Go to login
+            Back to the homepage
           </RouterLink>
         </div>
 

@@ -23,31 +23,25 @@ const skillsStore = useSkillsStore()
 const scoutCode = (route.query.ref as string) || (route.query.scout as string) || ''
 const referringScout = ref<{ full_name: string; photo_url?: string } | null>(null)
 
-// Password complexity — must match Zitadel's org policy (min 8, upper, lower,
-// number). No symbol requirement: Google's password manager won't generate
-// symbols, so requiring one broke autofill/suggested passwords for most users.
-const passwordChecks = computed(() => {
-  const p = form.value.password || ''
-  return [
-    { label: 'At least 8 characters', met: p.length >= 8 },
-    { label: 'An uppercase letter', met: /[A-Z]/.test(p) },
-    { label: 'A lowercase letter', met: /[a-z]/.test(p) },
-    { label: 'A number', met: /[0-9]/.test(p) }
-  ]
-})
-const passwordValid = computed(() => passwordChecks.value.every((c) => c.met))
-
 const currentStep = ref(0) // Start at step 0 (philosophy intro)
 const totalSteps = 6 // Now 6 steps (0-5)
 const registrationComplete = ref(false)
 
+// Somebody who made a Senpai ID first has said this much already. The email is
+// theirs to keep: accepting a different one would give them a second account.
+const known = computed(() => authStore.turnedAway)
+const knownNames = known.value?.name.trim().split(/\s+/) ?? []
+
+function signOut() {
+  authStore.logout()
+  form.value.first_name = form.value.last_name = form.value.email = ''
+}
+
 const form = ref({
   // Step 1: Basic Info
-  first_name: '',
-  last_name: '',
-  email: '',
-  password: '',
-  password_confirm: '',
+  first_name: knownNames.slice(0, Math.max(1, knownNames.length - 1)).join(' '),
+  last_name: knownNames.slice(1).pop() ?? '',
+  email: known.value?.email ?? '',
   phone: '',
   city: '',
   country: '',
@@ -152,14 +146,6 @@ function validateStep(step: number): boolean {
     if (!form.value.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.value.email)) {
       errors.value.email = 'Please enter a valid email'
     }
-    if (!form.value.password) {
-      errors.value.password = 'Password is required'
-    } else if (!passwordValid.value) {
-      errors.value.password = 'Password must meet all the requirements below'
-    }
-    if (form.value.password !== form.value.password_confirm) {
-      errors.value.password_confirm = 'Passwords do not match'
-    }
     if (!form.value.city || form.value.city.length < 2) {
       errors.value.city = 'City is required'
     }
@@ -258,8 +244,6 @@ async function handleSubmit() {
     first_name: form.value.first_name.trim(),
     last_name: form.value.last_name.trim(),
     email: form.value.email,
-    password: form.value.password,
-    password_confirm: form.value.password_confirm,
     phone: form.value.phone || undefined,
     city: form.value.city,
     country: form.value.country,
@@ -306,7 +290,8 @@ function removeLink(index: number) {
         <span>SENPAI<small>COLLECTIVE</small></span>
       </RouterLink>
       <div class="application-header-actions">
-        <p>Already have an account? <RouterLink to="/login">Sign in</RouterLink></p>
+        <p v-if="known" class="signed-in"><span>Signed in as <strong>{{ known.email }}</strong></span> <button v-if="!registrationComplete" type="button" @click="signOut">Sign out</button></p>
+        <p v-else>Already have an account? <RouterLink to="/login">Sign in</RouterLink></p>
         <RouterLink to="/" class="close-application" aria-label="Close application and return to the homepage"><XMarkIcon /></RouterLink>
       </div>
     </header>
@@ -314,7 +299,7 @@ function removeLink(index: number) {
     <div class="application-layout" :class="{ 'application-finished': registrationComplete }">
       <aside class="application-sidebar">
         <p class="application-eyebrow">Your application</p>
-        <h1>Apply to join<br /><em>the collective.</em></h1>
+        <h1>Apply to join <br /><em>the collective.</em></h1>
         <p class="sidebar-caption">Skill. Ambition. Character.</p>
         <nav v-if="!registrationComplete" aria-label="Application progress">
           <ol class="application-steps">
@@ -347,7 +332,7 @@ function removeLink(index: number) {
           We don't review your application until you do.
         </p>
         <p class="text-sm text-gray-500 mb-8">
-          Once it's confirmed we review every application carefully, and we'll email you our decision.
+          Once it's confirmed we review every application carefully, and we'll email you our decision. {{ known ? 'If you\'re accepted, you sign in with your Senpai ID.' : 'If you\'re accepted, that email sets up your Senpai ID, which is how you sign in.' }}
         </p>
         <!-- Deliberately not a "Go to login" button: sign-in refuses
              unconfirmed accounts, so it sent every new applicant straight into
@@ -421,6 +406,9 @@ function removeLink(index: number) {
 
           <!-- Step 0: Philosophy Intro -->
           <div v-if="currentStep === 0" class="introduction space-y-8">
+            <p v-if="known" class="border border-gray-900 p-5 text-gray-900" role="status">
+              You have a Senpai ID. Joining the Collective is by application, so this is the next step.
+            </p>
             <!-- Header -->
             <div class="intro-heading">
               <p class="application-eyebrow">SENPAI COLLECTIVE</p>
@@ -535,53 +523,18 @@ function removeLink(index: number) {
               placeholder="you@example.com"
               :error="errors.email"
               name="email"
+              :disabled="!!known"
+              :hint="known ? 'The email on your Senpai ID. To apply with another one, sign out first.' : undefined"
               autocomplete="email"
               required
             />
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <BaseInput
-                v-model="form.password"
-                type="password"
-                label="Password"
-                placeholder="Create a strong password"
-                :error="errors.password"
-                name="new-password"
-                autocomplete="new-password"
-                required
-              />
-
-              <BaseInput
-                v-model="form.password_confirm"
-                type="password"
-                label="Confirm Password"
-                placeholder="Confirm your password"
-                :error="errors.password_confirm"
-                name="confirm-password"
-                autocomplete="new-password"
-                required
-              />
-            </div>
-
-            <!-- Live password requirements -->
-            <ul v-if="form.password.length > 0" class="-mt-3 space-y-1">
-              <li
-                v-for="check in passwordChecks"
-                :key="check.label"
-                class="flex items-center gap-2 text-sm"
-                :class="check.met ? 'text-green-600' : 'text-gray-400'"
-              >
-                <svg class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path v-if="check.met" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                  <circle v-else cx="12" cy="12" r="9" stroke-width="1.5" />
-                </svg>
-                {{ check.label }}
-              </li>
-            </ul>
-
             <BaseInput
               v-model="form.phone"
               label="Phone/WhatsApp"
+              type="tel"
+              name="tel"
+              autocomplete="tel"
               placeholder="+234123456789"
               hint="Optional - for easier communication"
             />
@@ -590,6 +543,8 @@ function removeLink(index: number) {
               <BaseInput
                 v-model="form.city"
                 label="City"
+                name="city"
+                autocomplete="address-level2"
                 placeholder="Lagos"
                 :error="errors.city"
                 required
@@ -598,6 +553,8 @@ function removeLink(index: number) {
               <BaseInput
                 v-model="form.country"
                 label="Country"
+                name="country"
+                autocomplete="country-name"
                 placeholder="Nigeria"
                 :error="errors.country"
                 required
@@ -809,9 +766,9 @@ function removeLink(index: number) {
             <div class="next-steps-panel">
               <h4 class="font-medium text-gray-900 mb-2">What happens next?</h4>
               <ol class="text-sm text-gray-700 space-y-1 list-decimal list-inside">
-                <li>You'll receive an email to verify your account</li>
+                <li>You'll receive an email to confirm your address</li>
                 <li>Our team will review your application</li>
-                <li>We'll email you our decision — we review every application carefully</li>
+                <li>We'll email you our decision. If you're accepted, that email sets up your Senpai ID, which is how you sign in</li>
               </ol>
             </div>
           </div>
@@ -869,8 +826,9 @@ function removeLink(index: number) {
 .application-brand small { display: block; margin-top: 5px; font-size: 12px; font-weight: 500; letter-spacing: 1.3px; }
 .application-header-actions { display: flex; align-items: center; gap: 28px; }
 .application-header-actions p { font-size: 14px; color: #647267; }
-.application-header-actions p a { margin-left: 6px; color: #244e3e; font-weight: 600; text-underline-offset: 4px; }
-.application-header-actions p a:hover { text-decoration: underline; }
+.application-header-actions p :is(a, button) { margin-left: 6px; color: #244e3e; font-weight: 600; text-underline-offset: 4px; }
+.application-header-actions p strong { color: #162b23; font-weight: 600; }
+.application-header-actions p :is(a, button):hover { text-decoration: underline; }
 .close-application { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--application-line); color: #617267; }
 .close-application svg { width: 20px; height: 20px; }
 .close-application:hover { background: #eaf0e6; }
@@ -922,6 +880,7 @@ function removeLink(index: number) {
 .application-form :deep(input.border-gray-300),
 .application-form :deep(textarea.border-gray-300),
 .application-form :deep(button[aria-haspopup='listbox'].border-gray-300) { border-color: #c6d3c5; }
+.application-form :deep(input:disabled) { background-color: #eceeea; color: #56635a; cursor: not-allowed; }
 .application-form :deep(input::placeholder), .application-form :deep(textarea::placeholder) { color: #889386; }
 .application-form :deep(label) { font-size: 14px; line-height: 1.7; }
 .application-form :deep(textarea) { resize: vertical; line-height: 1.8; }
@@ -959,7 +918,10 @@ function removeLink(index: number) {
   .application-steps, .sidebar-art, .application-parent { display: none; }
   .application-header { padding-inline: 20px; }
   .application-header-actions p { font-size: 0; }
-  .application-header-actions p a { font-size: 14px; }
+  .application-header-actions p :is(a, button) { font-size: 14px; }
+  .application-header-actions .signed-in { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+  .application-header-actions .signed-in span { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .application-header-actions .signed-in strong { font-size: 13px; }
   .application-header-actions { gap: 14px; }
 }
 @media (max-width: 480px) {
